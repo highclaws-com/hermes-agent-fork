@@ -191,6 +191,18 @@ async def prepare_context(adapter, request, body, gateway_session_key, durable_k
             return None, error
         if instructions is None:
             instructions = stored.get('instructions')
+    elif not history and body.get('conversation'):
+        # The file-browser chat resumes a listed session by sending its session id as the conversation.
+        conversation = body['conversation']
+        store = adapter._store_beside(await adapter._ensure_store_async())
+        if store is not None:
+            session = await store.aio.sessions.get(conversation)
+            if session is not None:
+                history = [message.as_openai_message()
+                           for message in await store.aio.messages.read_conversation(conversation)]
+                stored_session_id = chain_root = conversation
+                if instructions is None:
+                    instructions = session.system_prompt
     history.extend(messages[:-1])
     user_message = messages[-1].get('content', '') if messages else ''
     if not _content_has_visible_payload(user_message):
