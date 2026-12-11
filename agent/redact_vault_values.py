@@ -5,6 +5,7 @@ Re-exported by ``agent.redact``; moved out of it unchanged.
 
 from __future__ import annotations
 
+import os
 import threading
 
 # ---------------------------------------------------------------------------
@@ -62,11 +63,43 @@ def vault_values(scope: str) -> tuple[str, ...]:
         return tuple(sorted(bucket, key=len, reverse=True)) if bucket else ()
 
 
+# Sandbox fork: the password-manager credentials the console's Passwords tab writes into a profile
+# .env are scrubbed as exact values too. Read from the profile's own .env file, cached by mtime,
+# so a reload is picked up without a restart.
+_PASSWORD_MANAGER_ENV_KEYS = ("BW_SESSION", "OP_SERVICE_ACCOUNT_TOKEN")
+_PASSWORD_MANAGER_ENV_CACHE: dict = {}  # profile home → (mtime_ns, values)
+
+
+def _password_manager_env_values(scope: str) -> tuple:
+    path = os.path.join(scope, ".env")
+    try:
+        mtime = os.stat(path).st_mtime_ns
+    except OSError:
+        return ()
+    cached = _PASSWORD_MANAGER_ENV_CACHE.get(scope)
+    if cached and cached[0] == mtime:
+        return cached[1]
+    values = []
+    try:
+        with open(path, encoding="utf-8") as f:
+            for line in f:
+                name, _, value = line.partition("=")
+                value = value.strip()
+                if name in _PASSWORD_MANAGER_ENV_KEYS and value:
+                    values.append(value)
+    except OSError:
+        return ()
+    _PASSWORD_MANAGER_ENV_CACHE[scope] = (mtime, tuple(values))
+    return tuple(values)
+
+
 def redact_registered_vault_values(text: str) -> str:
     """Exact-substring scrub of every vault secret value registered for the current profile."""
-    if not _VAULT_REDACTION_VALUES or not isinstance(text, str) or not text:
+    if not isinstance(text, str) or not text:
         return text
-    for value in vault_values(vault_scope()):
+    scope = vault_scope()
+    values = set(vault_values(scope)) | set(_password_manager_env_values(scope))
+    for value in sorted(values, key=len, reverse=True):  # longest first: a substring never shadows its superstring
         if value in text:
             text = text.replace(value, REDACTED_VAULT_VALUE)
     return text
