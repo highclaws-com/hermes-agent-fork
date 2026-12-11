@@ -775,6 +775,8 @@ _ALWAYS_STRIP_KEYS: frozenset[str] = frozenset({
     "HERMES_PROXY_TOKEN",
     # Remote-compute / infrastructure secrets
     "MODAL_TOKEN_ID", "MODAL_TOKEN_SECRET", "DAYTONA_API_KEY",
+    # Fork patch: the sandbox's bw wrapper reads it from the profile .env for each run.
+    "BW_SESSION",
 }) | _ADAPTER_SECRET_ENV | _left_core_env(secrets_only=True) | _secret_source_bootstrap_env() | DEPLOYMENT_STAMP_ENV
 # ^ every declared adapter secret, every secret source's bootstrap token and every deployment stamp is Tier 1
 _ALWAYS_STRIP_FOLDED: frozenset[str] = frozenset(k.upper() for k in _ALWAYS_STRIP_KEYS)
