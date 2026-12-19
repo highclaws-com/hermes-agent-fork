@@ -132,6 +132,8 @@ def _in_excluded_root_dir(rel_path: Path) -> bool:
         return True
     if len(parts) >= 3 and parts[0] == "profiles":
         parts = parts[2:]
+    if len(parts) >= 2 and parts[0] == "home" and parts[1].startswith("."):
+        return parts[1] not in {".ssh", ".config"}
     return (parts in BRIDGE_LOG_PARTS or parts[:2] == PROVIDER_PLUGIN_SNAPSHOT_PARTS
             or (len(parts) >= 2 and parts[0] == "cache" and parts[1] not in _KEPT_CACHE_SUBDIRS))
 
